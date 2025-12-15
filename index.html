@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tecnvirons Realtime AI</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        #chat-box { border: 1px solid #ccc; height: 400px; overflow-y: scroll; padding: 1rem; margin-bottom: 1rem; border-radius: 5px; }
+        .message { margin-bottom: 0.5rem; padding: 0.5rem; border-radius: 5px; }
+        .user { background-color: #e3f2fd; text-align: right; }
+        .ai { background-color: #f1f1f1; text-align: left; }
+        input { width: 70%; padding: 0.5rem; }
+        button { padding: 0.5rem 1rem; cursor: pointer; }
+        #controls { margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <h2>Tecnvirons AI Backend Test</h2>
+    
+    <div id="controls">
+        <button onclick="startSession()" id="btn-connect">Start Session</button>
+        <button onclick="endSession()" id="btn-disconnect" disabled>End Session</button>
+        <span id="status">Status: Disconnected</span>
+    </div>
+
+    <div id="chat-box"></div>
+
+    <div>
+        <input type="text" id="user-input" placeholder="Type your message..." disabled>
+        <button onclick="sendMessage()" id="btn-send" disabled>Send</button>
+    </div>
+
+    <script>
+        let ws;
+        let sessionId;
+        let currentAiMessageDiv = null;
+
+        async function startSession() {
+            // 1. Get Session ID from Backend
+            document.getElementById('status').innerText = "Status: Connecting...";
+            const res = await fetch('http://127.0.0.1:8000/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: "test_candidate_aman" })
+            });
+            const data = await res.json();
+            sessionId = data.session_id;
+
+            // 2. Open WebSocket
+            ws = new WebSocket(`ws://127.0.0.1:8000/ws/session/${sessionId}`);
+
+            ws.onopen = () => {
+                document.getElementById('status').innerText = "Status: Connected (Session: " + sessionId + ")";
+                toggleControls(true);
+            };
+
+            ws.onmessage = (event) => {
+                // Stream chunks into the current AI message div
+                if (!currentAiMessageDiv) {
+                    currentAiMessageDiv = createMessageDiv('ai');
+                }
+                currentAiMessageDiv.innerText += event.data;
+                scrollToBottom();
+            };
+
+            ws.onclose = () => {
+                document.getElementById('status').innerText = "Status: Disconnected (Summary generating...)";
+                toggleControls(false);
+            };
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('user-input');
+            const message = input.value;
+            if (!message) return;
+
+            // Display User Message
+            const userDiv = createMessageDiv('user');
+            userDiv.innerText = message;
+            scrollToBottom();
+
+            // Send to Backend
+            ws.send(message);
+            input.value = '';
+
+            // Reset AI div for new response
+            currentAiMessageDiv = null;
+        }
+
+        function endSession() {
+            if (ws) ws.close();
+        }
+
+        function createMessageDiv(role) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            document.getElementById('chat-box').appendChild(div);
+            return div;
+        }
+
+        function scrollToBottom() {
+            const chatBox = document.getElementById('chat-box');
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function toggleControls(connected) {
+            document.getElementById('btn-connect').disabled = connected;
+            document.getElementById('btn-disconnect').disabled = !connected;
+            document.getElementById('user-input').disabled = !connected;
+            document.getElementById('btn-send').disabled = !connected;
+        }
+    </script>
+</body>
+</html>

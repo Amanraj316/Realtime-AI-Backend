@@ -1,0 +1,13 @@
+# Security - Ignore secrets
+.env
+
+# Python - Ignore virtual environment and cache
+venv/
+__pycache__/
+*.pyc
+
+# OS - Ignore system files
+.DS_Store
+
+# IDE - Ignore VS Code settings
+.vscode/
